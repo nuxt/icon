@@ -52,7 +52,7 @@ export default defineNuxtModule<ModuleOptions>({
   },
   async setup(options, nuxt) {
     const resolver = createResolver(import.meta.url)
-    const usesNitroV3 = Number.parseInt(getNitroVersion(nuxt)) === 3
+    const usesNitroV3 = getNitroVersion(nuxt) === 3
 
     nuxt.options.nitro.virtual ||= {}
     nuxt.options.nitro.virtual['#nuxt-icon-server-runtime'] = usesNitroV3

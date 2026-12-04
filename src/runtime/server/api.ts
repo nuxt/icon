@@ -1,7 +1,7 @@
 import { getIcons } from '@iconify/utils'
 import { hash } from 'ohash'
 import type { H3Event } from 'h3'
-import { parseQuery, parsePath } from 'ufo'
+import { parseQuery, parsePath, withTrailingSlash } from 'ufo'
 import { consola } from 'consola'
 import options from '#nuxt-icon-server-options'
 import { createError, defineCachedHandler } from '#nuxt-icon-server-runtime'
@@ -48,7 +48,8 @@ export default defineCachedHandler(async (event: H3Event) => {
   }
 
   if (options.fallbackToApi === true || options.fallbackToApi === 'server-only') {
-    const apiUrl = new URL(`./${collectionName}.json?icons=${icons.join(',')}`, apiEndPoint)
+    // Without a trailing slash, the last path segment of a self-hosted endpoint such as `https://example.com/iconify` would be replaced
+    const apiUrl = new URL(`./${collectionName}.json?icons=${icons.join(',')}`, withTrailingSlash(apiEndPoint, true))
     consola.debug(`[Icon] fetching ${(icons).map(i => '`' + collectionName + ':' + i + '`').join(',')} from iconify api`)
     if (apiUrl.host !== new URL(apiEndPoint).host) {
       return createError({ status: 400, message: 'Invalid icon request' })

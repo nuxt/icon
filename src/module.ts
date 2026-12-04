@@ -1,5 +1,5 @@
 import fs from 'node:fs/promises'
-import { defineNuxtModule, addPlugin, addServerHandler, hasNuxtModule, createResolver, addComponent, addTemplate, logger, updateTemplates, resolvePath as nuxtResolvePath, addVitePlugin, getNuxtVersion, getNitroVersion } from '@nuxt/kit'
+import { defineNuxtModule, addPlugin, addServerHandler, hasNuxtModule, createResolver, addComponent, addTemplate, logger, updateTemplates, resolvePath as nuxtResolvePath, addVitePlugin, getNitroVersion } from '@nuxt/kit'
 import { NUXT_DEVTOOLS_GROUP_ID, onDevtoolsReady } from '@nuxt/devtools-kit'
 import { resolvePath } from 'mlly'
 import type { ViteDevServer } from 'vite'
@@ -52,7 +52,7 @@ export default defineNuxtModule<ModuleOptions>({
   },
   async setup(options, nuxt) {
     const resolver = createResolver(import.meta.url)
-    const usesNitroV3 = Number.parseInt(getNuxtVersion(nuxt)) >= 5
+    const usesNitroV3 = getNitroVersion(nuxt) === 3
 
     nuxt.options.nitro.virtual ||= {}
     nuxt.options.nitro.virtual['#nuxt-icon-server-runtime'] = usesNitroV3

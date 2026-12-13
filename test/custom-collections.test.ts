@@ -202,6 +202,27 @@ it('keeps valid siblings when SVGO reduces an icon to an empty SVG', async () =>
   expect(Object.keys(loaded!.icons)).toEqual(['logo'])
 })
 
+it('keeps valid siblings when SVGO cannot parse an icon', async () => {
+  const dir = join(root, 'malformed')
+  writeIcon(dir, 'logo')
+  writeFileSync(join(dir, 'broken.svg'), '<svg viewBox="0 0 24 24"><path></svg>')
+  const context = createContext(root, [], [{ prefix: 'malformed', dir, svgo: true }])
+
+  const [loaded] = await context.loadCustomCollection()
+
+  expect(Object.keys(loaded!.icons)).toEqual(['logo'])
+})
+
+it('still rejects an invalid SVGO configuration', async () => {
+  const dir = join(root, 'misconfigured')
+  writeIcon(dir, 'logo')
+  const context = createContext(root, [], [
+    { prefix: 'misconfigured', dir, svgo: { plugins: ['notAPlugin' as never] } },
+  ])
+
+  await expect(context.loadCustomCollection()).rejects.toThrow('notAPlugin')
+})
+
 it('rejects SVGO data URI output because icons require SVG markup', async () => {
   const context = createContext(root, [], [
     // @ts-expect-error JavaScript callers can still request data URI output

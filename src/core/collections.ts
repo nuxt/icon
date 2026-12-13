@@ -109,8 +109,18 @@ async function parseCustomCollection(
     const cleanupIdx = svg.indexOf('<svg')
     if (cleanupIdx > 0)
       svg = svg.slice(cleanupIdx)
-    if (optimize)
-      svg = optimize(svg, { path: filePath, ...svgoConfig }).data
+    if (optimize) {
+      try {
+        svg = optimize(svg, { path: filePath, ...svgoConfig }).data
+      }
+      catch (error) {
+        // Malformed markup only drops this icon; SVGO configuration errors still fail the collection
+        if ((error as Error | undefined)?.name !== 'SvgoParserError')
+          throw error
+        logger.error(`Nuxt Icon could not parse the SVG content for icon \`${name}\`: ${(error as Error).message}`)
+        return null
+      }
+    }
     const parsed = parseSVGContent(svg)
     const data = parsed && convertParsedSVG(parsed)
     if (!data) {

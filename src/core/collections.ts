@@ -59,12 +59,16 @@ export async function loadCustomCollection(
 type ParsedIcon = [string, IconifyIcon]
 
 async function parseCustomCollection(
-  collection: CustomCollection,
+  { dir: collectionDir, svgo, ...collection }: CustomCollection,
   rootDir: string,
 ): Promise<IconifyJSON> {
-  const dir = isAbsolute(collection.dir)
-    ? collection.dir
-    : join(rootDir, collection.dir)
+  const dir = isAbsolute(collectionDir)
+    ? collectionDir
+    : join(rootDir, collectionDir)
+  const svgoConfig = svgo && typeof svgo === 'object' ? svgo : {}
+  if ('datauri' in svgoConfig && svgoConfig.datauri !== undefined)
+    throw new Error(`Nuxt Icon requires SVG markup for collection \`${collection.prefix}\`. Remove the SVGO \`datauri\` option.`)
+  const optimize = svgo ? (await import('svgo')).optimize : undefined
 
   const {
     // TODO: next major flip this
@@ -100,11 +104,15 @@ async function parseCustomCollection(
       name = normalized
     }
 
-    let svg = await fs.readFile(join(dir, file), 'utf-8')
+    const filePath = join(dir, file)
+    let svg = await fs.readFile(filePath, 'utf-8')
     const cleanupIdx = svg.indexOf('<svg')
     if (cleanupIdx > 0)
       svg = svg.slice(cleanupIdx)
-    const data = convertParsedSVG(parseSVGContent(svg)!)
+    if (optimize)
+      svg = optimize(svg, { path: filePath, ...svgoConfig }).data
+    const parsed = parseSVGContent(svg)
+    const data = parsed && convertParsedSVG(parsed)
     if (!data) {
       logger.error(`Nuxt Icon could not parse the SVG content for icon \`${name}\``)
       return null
@@ -119,13 +127,10 @@ async function parseCustomCollection(
   const successfulIcons: ParsedIcon[] = parsedIcons.filter((entry): entry is ParsedIcon => entry !== null)
 
   logger.success(`Nuxt Icon loaded local collection \`${collection.prefix}\` with ${successfulIcons.length} icons`)
-  const result: IconifyJSON = {
+  return {
     ...collection,
     icons: Object.fromEntries(successfulIcons),
   }
-  // @ts-expect-error remove extra properties
-  delete result.dir
-  return result
 }
 
 export async function discoverInstalledCollections(resolvePaths: string[]): Promise<ServerBundleOptions['collections']> {

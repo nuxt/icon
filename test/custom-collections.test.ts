@@ -163,3 +163,50 @@ it('falls back to rootDir for a collection that no layer declared', async () => 
 
   expect(Object.keys(loaded!.icons)).toEqual(['app-only'])
 })
+
+it('optimizes local SVGs only for collections that enable SVGO', async () => {
+  const dir = 'artwork'
+  mkdirSync(join(root, dir))
+  writeFileSync(join(root, dir, 'logo.svg'), '<svg viewBox="0 0 32 16"><metadata>editor data</metadata><path fill="#ff0000" stroke="#0000ff" d="M0 0h32v16H0z"/></svg>')
+
+  const context = createContext(root, [], [
+    { prefix: 'original', dir },
+    { prefix: 'optimized', dir, svgo: true },
+    {
+      prefix: 'monochrome',
+      dir,
+      svgo: {
+        plugins: [{ name: 'convertColors', params: { currentColor: true } }],
+      },
+    },
+  ])
+
+  const [original, optimized, monochrome] = await context.loadCustomCollection()
+
+  expect(original!.icons.logo!.body).toContain('<metadata>')
+  expect(optimized!.icons.logo!.body).not.toContain('<metadata>')
+  expect(optimized!.icons.logo).toMatchObject({ width: 32, height: 16 })
+  expect(monochrome!.icons.logo!.body).toContain('fill="currentColor"')
+  expect(monochrome!.icons.logo!.body).toContain('stroke="currentColor"')
+  expect(monochrome).not.toHaveProperty('svgo')
+})
+
+it('keeps valid siblings when SVGO reduces an icon to an empty SVG', async () => {
+  const dir = join(root, 'mixed')
+  writeIcon(dir, 'logo')
+  writeFileSync(join(dir, 'empty.svg'), '<svg viewBox="0 0 24 24"><g/></svg>')
+  const context = createContext(root, [], [{ prefix: 'mixed', dir, svgo: true }])
+
+  const [loaded] = await context.loadCustomCollection()
+
+  expect(Object.keys(loaded!.icons)).toEqual(['logo'])
+})
+
+it('rejects SVGO data URI output because icons require SVG markup', async () => {
+  const context = createContext(root, [], [
+    // @ts-expect-error JavaScript callers can still request data URI output
+    { prefix: 'encoded', dir: outsideDir(), svgo: { datauri: 'base64' } },
+  ])
+
+  await expect(context.loadCustomCollection()).rejects.toThrow('datauri')
+})

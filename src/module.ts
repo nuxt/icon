@@ -1,5 +1,5 @@
 import fs from 'node:fs/promises'
-import { defineNuxtModule, addPlugin, addServerHandler, hasNuxtModule, createResolver, addComponent, addTemplate, logger, updateTemplates, resolvePath as nuxtResolvePath, addVitePlugin, getNitroVersion } from '@nuxt/kit'
+import { defineNuxtModule, addPlugin, addServerHandler, hasNuxtModule, createResolver, addComponent, addTemplate, addTypeTemplate, logger, updateTemplates, resolvePath as nuxtResolvePath, addVitePlugin, getNitroVersion, isNuxtMajorVersion } from '@nuxt/kit'
 import { NUXT_DEVTOOLS_GROUP_ID, onDevtoolsReady } from '@nuxt/devtools-kit'
 import { resolvePath } from 'mlly'
 import type { ViteDevServer } from 'vite'
@@ -135,6 +135,21 @@ export default defineNuxtModule<ModuleOptions>({
         },
       })
     })
+    // Nuxt 5 no longer calls `schema:extend`, so declare the app config types directly
+    if (isNuxtMajorVersion(5, nuxt)) {
+      addTypeTemplate({
+        filename: 'types/nuxt-icon-app-config.d.ts',
+        getContents: () => [
+          `import type { RuntimeOptions } from '@nuxt/icon'`,
+          `declare module '@nuxt/schema' {`,
+          `  interface CustomAppConfig {`,
+          `    icon?: Partial<RuntimeOptions>`,
+          `  }`,
+          `}`,
+          `export {}`,
+        ].join('\n'),
+      }, { nuxt: true, shared: true, nitro: true })
+    }
 
     nuxt.hook('nitro:config', async (nitroConfig) => {
       ctx.setNitroPreset(nitroConfig.preset as string)

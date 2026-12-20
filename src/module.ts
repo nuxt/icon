@@ -77,7 +77,6 @@ export default defineNuxtModule<ModuleOptions>({
     options.provider = normalizeProvider(options.provider, defaultProvider)
 
     // In some monorepo, `@iconify/vue` might be bundled twice which does not share the loaded data
-    nuxt.options.vite ||= {}
     nuxt.options.vite.resolve ||= {}
     nuxt.options.vite.resolve.dedupe ||= []
     nuxt.options.vite.resolve.dedupe.push('@iconify/vue')

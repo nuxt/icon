@@ -51,6 +51,7 @@
     "@iconify/vue": "^5.0.5",
     "@nuxt/devtools-kit": "^4.2.2",
     "@nuxt/kit": "npm:@nuxt/kit-nightly@4.7.1-2612201334-7fc4031",
+    "@valibot/to-json-schema": "^1.8.1",
     "consola": "^3.4.2",
     "fnv1a-64": "^0.1.2",
     "local-pkg": "^2.0.0",
@@ -60,7 +61,7 @@
     "std-env": "^4.3.0",
     "tinyglobby": "^0.2.17",
     "ufo": "^1.6.4",
-    "zod": "^4.6.7"
+    "valibot": "^1.6.0"
   },
   "devDependencies": {
     "@iconify-json/fluent-emoji-high-contrast": "^1.2.6",

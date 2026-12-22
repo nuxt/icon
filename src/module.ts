@@ -4,7 +4,7 @@ import { NUXT_DEVTOOLS_GROUP_ID, onDevtoolsReady } from '@nuxt/devtools-kit'
 import { resolvePath } from 'mlly'
 import type { ViteDevServer } from 'vite'
 import type { Nuxt } from '@nuxt/schema'
-import { schema } from './schema'
+import { schema, schemaDefaults, schemaKeys } from './schema'
 import type { ModuleOptions, NuxtIconRuntimeOptions } from './types'
 import { unocssIntegration } from './integrations/unocss'
 import { registerServerBundle } from './bundle-server'
@@ -35,7 +35,7 @@ export default defineNuxtModule<ModuleOptions>({
     },
 
     // Runtime options
-    ...schema.omit({ customCollections: true }).parse({}),
+    ...schemaDefaults,
   },
   async setup(options, nuxt) {
     const resolver = createResolver(import.meta.url)
@@ -101,7 +101,7 @@ export default defineNuxtModule<ModuleOptions>({
     // Merge options to app.config
     const runtimeOptions = Object.fromEntries(
       Object.entries(options)
-        .filter(([key]) => key in schema.shape),
+        .filter(([key]) => schemaKeys.has(key)),
     ) as NuxtIconRuntimeOptions
     if (!runtimeOptions.collections) {
       runtimeOptions.collections = ctx.getRuntimeCollections(runtimeOptions)

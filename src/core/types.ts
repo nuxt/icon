@@ -1,7 +1,14 @@
 import type { IconifyJSON } from '@iconify/types'
+import type { Config as SvgoConfig } from 'svgo'
 
 export interface CustomCollection extends Pick<IconifyJSON, 'prefix' | 'width' | 'height'> {
   dir: string
+  /**
+   * Optimize local SVG files with SVGO before parsing them.
+   * Pass true for the default optimizations or provide an SVGO configuration.
+   * @default false
+   */
+  svgo?: boolean | Omit<SvgoConfig, 'datauri'>
   /**
    * Normalize icon names to kebab-case
    *

@@ -1,4 +1,3 @@
-// This file is generated from scripts/schema.ts
 import type { IconifyIconCustomizeCallback } from './runtime/components/shared'
 import type { IconProvider } from './runtime/provider'
 

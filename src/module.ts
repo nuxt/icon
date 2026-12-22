@@ -1,5 +1,5 @@
 import fs from 'node:fs/promises'
-import { defineNuxtModule, addPlugin, addServerHandler, hasNuxtModule, createResolver, addComponent, addTemplate, addTypeTemplate, logger, updateTemplates, resolvePath as nuxtResolvePath, addVitePlugin, getNitroVersion, isNuxtMajorVersion } from '@nuxt/kit'
+import { defineNuxtModule, addPlugin, addServerHandler, hasNuxtModule, createResolver, addComponent, addTemplate, addTypeTemplate, logger, updateTemplates, resolvePath as nuxtResolvePath, addVitePlugin, getNitroVersion, updateAppConfig } from '@nuxt/kit'
 import { NUXT_DEVTOOLS_GROUP_ID, onDevtoolsReady } from '@nuxt/devtools-kit'
 import { resolvePath } from 'mlly'
 import type { ViteDevServer } from 'vite'
@@ -35,20 +35,7 @@ export default defineNuxtModule<ModuleOptions>({
     },
 
     // Runtime options
-    provider: schema['provider'].$default,
-    class: schema['class'].$default,
-    size: schema['size'].$default,
-    aliases: schema['aliases'].$default,
-    iconifyApiEndpoint: schema['iconifyApiEndpoint'].$default,
-    localApiEndpoint: schema['localApiEndpoint'].$default,
-    fallbackToApi: schema['fallbackToApi'].$default,
-    cssSelectorPrefix: schema['cssSelectorPrefix'].$default,
-    cssWherePseudo: schema['cssWherePseudo'].$default,
-    cssLayer: schema['cssLayer'].$default,
-    mode: schema['mode'].$default,
-    attrs: schema['attrs'].$default,
-    collections: schema['collections'].$default,
-    fetchTimeout: schema['fetchTimeout'].$default,
+    ...schema.omit({ customCollections: true }).parse({}),
   },
   async setup(options, nuxt) {
     const resolver = createResolver(import.meta.url)
@@ -114,7 +101,7 @@ export default defineNuxtModule<ModuleOptions>({
     // Merge options to app.config
     const runtimeOptions = Object.fromEntries(
       Object.entries(options)
-        .filter(([key]) => key in schema),
+        .filter(([key]) => key in schema.shape),
     ) as NuxtIconRuntimeOptions
     if (!runtimeOptions.collections) {
       runtimeOptions.collections = ctx.getRuntimeCollections(runtimeOptions)
@@ -126,29 +113,21 @@ export default defineNuxtModule<ModuleOptions>({
         customCollections: options.customCollections?.map(i => i.prefix),
       },
     )
-    // Define types for the app.config compatible with Nuxt Studio
-    nuxt.hook('schema:extend', (schemas) => {
-      schemas.push({
-        appConfig: {
-          icon: schema,
-        },
-      })
-    })
-    // Nuxt 5 no longer calls `schema:extend`, so declare the app config types directly
-    if (isNuxtMajorVersion(5, nuxt)) {
-      addTypeTemplate({
-        filename: 'types/nuxt-icon-app-config.d.ts',
-        getContents: () => [
-          `import type { RuntimeOptions } from '@nuxt/icon'`,
-          `declare module '@nuxt/schema' {`,
-          `  interface CustomAppConfig {`,
-          `    icon?: Partial<RuntimeOptions>`,
-          `  }`,
-          `}`,
-          `export {}`,
-        ].join('\n'),
-      }, { nuxt: true, shared: true, nitro: true })
-    }
+    // The options set above become the defaults of the schema
+    updateAppConfig({ icon: schema })
+    // Nuxt 4.7 and older generates no types from the schema, and the schema has no `customize`
+    addTypeTemplate({
+      filename: 'types/nuxt-icon-app-config.d.ts',
+      getContents: () => [
+        `import type { RuntimeOptions } from '@nuxt/icon'`,
+        `declare module '@nuxt/schema' {`,
+        `  interface CustomAppConfig {`,
+        `    icon?: Partial<RuntimeOptions>`,
+        `  }`,
+        `}`,
+        `export {}`,
+      ].join('\n'),
+    }, { nuxt: true, shared: true, nitro: true })
 
     nuxt.hook('nitro:config', async (nitroConfig) => {
       ctx.setNitroPreset(nitroConfig.preset as string)

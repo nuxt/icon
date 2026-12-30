@@ -27,8 +27,12 @@ export async function loadIcon(name: string, timeout: number): Promise<Required<
       // Only completed loads are shared. `@iconify/vue` keeps unfinished loads in a
       // shared pending list, and a serverless runtime that cancels an aborted request
       // never clears that entry, so the icon stays stuck for every later request.
-      if (icon && import.meta.server)
-        _addIcon(name, icon)
+      if (import.meta.server) {
+        if (icon)
+          _addIcon(name, icon)
+        else
+          console.warn(`[Icon] failed to load icon \`${name}\``)
+      }
       return icon
     })
     .catch(() => {
@@ -65,16 +69,27 @@ async function loadServerIcon(name: string): Promise<IconifyIcon | null | undefi
   if (!icon || !config || icon.provider)
     return _loadIcon(name)
 
+  // A stored `null` marks the icon as missing. Do not request it again.
+  if (_getIcon(name) === null)
+    return null
+
   if (config.customCollections.includes(icon.prefix)) {
     const data = await config.customIconsLoader([icon.name], icon.prefix, icon.provider)
     return (data && getIconData(data, icon.name)) || null
   }
 
   for (const resource of config.resources) {
-    const response = await config.fetch(`${resource.replace(/\/+$/, '')}/${icon.prefix}.json?icons=${encodeURIComponent(icon.name)}`)
-    if (!response.ok)
+    let data
+    try {
+      const response = await config.fetch(`${resource.replace(/\/+$/, '')}/${icon.prefix}.json?icons=${encodeURIComponent(icon.name)}`)
+      if (!response.ok)
+        continue
+      data = await response.json()
+    }
+    catch {
+      // Try the next resource when this one rejects or returns invalid JSON.
       continue
-    const data = await response.json()
+    }
     const iconData = getIconData(data, icon.name)
     if (iconData)
       return iconData

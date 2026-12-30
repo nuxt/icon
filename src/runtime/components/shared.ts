@@ -137,7 +137,15 @@ async function loadServerIcon(name: string): Promise<IconifyIcon | null | undefi
         pending--
         if (finished)
           return
-        const iconData = data && getIconData(data, icon.name)
+        let iconData
+        try {
+          iconData = data && getIconData(data, icon.name)
+        }
+        catch {
+          // A malformed response without a usable icons object counts as a
+          // failed resource; try the next one or finish with no icon.
+          iconData = null
+        }
         if (iconData) {
           finish(iconData)
           return

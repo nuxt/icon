@@ -56,6 +56,26 @@ export async function loadIcon(name: string, timeout: number): Promise<Required<
   return _getIcon(name)
 }
 
+// Match Iconify's loader: start the next resource after two seconds so a stalled
+// endpoint cannot block the configured fallback for the whole request timeout.
+const SERVER_RESOURCE_TIMEOUT = 2000
+
+async function withServerResourceTimeout<T>(task: Promise<T>): Promise<T | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    return await Promise.race([
+      task,
+      new Promise<null>((resolve) => {
+        timer = setTimeout(() => resolve(null), SERVER_RESOURCE_TIMEOUT)
+      }),
+    ])
+  }
+  finally {
+    if (timer)
+      clearTimeout(timer)
+  }
+}
+
 /**
  * Load one icon on the server without sharing an unfinished load between requests.
  * The request is made per call; only a completed icon is added to Iconify's storage
@@ -78,13 +98,19 @@ async function loadServerIcon(name: string): Promise<IconifyIcon | null | undefi
     return (data && getIconData(data, icon.name)) || null
   }
 
-  for (const resource of config.resources) {
+  for (const [index, resource] of config.resources.entries()) {
+    const last = index === config.resources.length - 1
     let data
     try {
-      const response = await config.fetch(`${resource.replace(/\/+$/, '')}/${icon.prefix}.json?icons=${encodeURIComponent(icon.name)}`)
-      if (!response.ok)
+      const request = (async () => {
+        const response = await config.fetch(`${resource.replace(/\/+$/, '')}/${icon.prefix}.json?icons=${encodeURIComponent(icon.name)}`)
+        return response.ok ? await response.json() : null
+      })()
+      // The last resource has no fallback to start, so let the outer timeout
+      // handle a slow response there. Earlier resources yield after the deadline.
+      data = last ? await request : await withServerResourceTimeout(request)
+      if (!data)
         continue
-      data = await response.json()
     }
     catch {
       // Try the next resource when this one rejects or returns invalid JSON.

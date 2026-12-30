@@ -60,22 +60,6 @@ export async function loadIcon(name: string, timeout: number): Promise<Required<
 // endpoint cannot block the configured fallback for the whole request timeout.
 const SERVER_RESOURCE_TIMEOUT = 2000
 
-async function withServerResourceTimeout<T>(task: Promise<T>): Promise<T | null> {
-  let timer: ReturnType<typeof setTimeout> | undefined
-  try {
-    return await Promise.race([
-      task,
-      new Promise<null>((resolve) => {
-        timer = setTimeout(() => resolve(null), SERVER_RESOURCE_TIMEOUT)
-      }),
-    ])
-  }
-  finally {
-    if (timer)
-      clearTimeout(timer)
-  }
-}
-
 /**
  * Load one icon on the server without sharing an unfinished load between requests.
  * The request is made per call; only a completed icon is added to Iconify's storage
@@ -98,31 +82,82 @@ async function loadServerIcon(name: string): Promise<IconifyIcon | null | undefi
     return (data && getIconData(data, icon.name)) || null
   }
 
-  for (const [index, resource] of config.resources.entries()) {
-    const last = index === config.resources.length - 1
-    let data
-    try {
+  const resources = config.resources
+  if (!resources.length)
+    return null
+
+  // Start resources in order, but do not wait for an earlier resource to fail
+  // before starting the next one. Every started request stays eligible until it
+  // completes, so a slow resource can still supply the icon after a later
+  // resource has already started or failed.
+  return await new Promise<IconifyIcon | null | undefined>((resolve) => {
+    let pending = 0
+    let nextIndex = 0
+    let finished = false
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const finish = (result: IconifyIcon | null | undefined) => {
+      if (finished)
+        return
+      finished = true
+      if (timer)
+        clearTimeout(timer)
+      resolve(result)
+    }
+    const clearTimer = () => {
+      if (timer) {
+        clearTimeout(timer)
+        timer = undefined
+      }
+    }
+    const scheduleNext = () => {
+      if (finished || timer || nextIndex >= resources.length)
+        return
+      timer = setTimeout(() => {
+        timer = undefined
+        startNext()
+      }, SERVER_RESOURCE_TIMEOUT)
+    }
+    const startNext = () => {
+      if (finished || nextIndex >= resources.length)
+        return
+      clearTimer()
+      const resource = resources[nextIndex++]!
+      pending++
       const request = (async () => {
-        const response = await config.fetch(`${resource.replace(/\/+$/, '')}/${icon.prefix}.json?icons=${encodeURIComponent(icon.name)}`)
-        return response.ok ? await response.json() : null
+        try {
+          const response = await config.fetch(`${resource.replace(/\/+$/, '')}/${icon.prefix}.json?icons=${encodeURIComponent(icon.name)}`)
+          return response.ok ? await response.json() : null
+        }
+        catch {
+          // Try the next resource when this one rejects or returns invalid JSON.
+          return null
+        }
       })()
-      // The last resource has no fallback to start, so let the outer timeout
-      // handle a slow response there. Earlier resources yield after the deadline.
-      data = last ? await request : await withServerResourceTimeout(request)
-      if (!data)
-        continue
+      request.then((data) => {
+        pending--
+        if (finished)
+          return
+        const iconData = data && getIconData(data, icon.name)
+        if (iconData) {
+          finish(iconData)
+          return
+        }
+        if (Array.isArray(data?.not_found) && data.not_found.includes(icon.name)) {
+          _addIcon(name, null)
+          finish(null)
+          return
+        }
+        if (nextIndex < resources.length) {
+          // A failed resource does not wait for the rotation interval; start
+          // the next one now while earlier requests stay eligible.
+          startNext()
+          return
+        }
+        if (pending === 0)
+          finish(null)
+      })
+      scheduleNext()
     }
-    catch {
-      // Try the next resource when this one rejects or returns invalid JSON.
-      continue
-    }
-    const iconData = getIconData(data, icon.name)
-    if (iconData)
-      return iconData
-    if (Array.isArray(data?.not_found) && data.not_found.includes(icon.name)) {
-      _addIcon(name, null)
-      return null
-    }
-  }
-  return null
+    startNext()
+  })
 }

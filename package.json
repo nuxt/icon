@@ -79,6 +79,7 @@
     "changelogen": "^0.6.2",
     "eslint": "^10.16.0",
     "happy-dom": "^21.0.4",
+    "miniflare": "^5.20261217.1",
     "nuxt": "^4.7.1",
     "playwright-core": "^1.65.1",
     "prettier": "^3.10.1",

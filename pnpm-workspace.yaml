@@ -10,6 +10,7 @@ allowBuilds:
   esbuild: true
   sharp: true
   unrs-resolver: true
+  workerd: false
 update:
   ignoreDeps:
     - typescript@7

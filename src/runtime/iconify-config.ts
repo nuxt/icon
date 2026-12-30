@@ -34,6 +34,13 @@ export function setIconifyConfig(config: IconifyConfig) {
 }
 
 /**
+ * Get the configuration that is currently applied, if any.
+ */
+export function getIconifyConfig(): IconifyConfig | undefined {
+  return applied
+}
+
+/**
  * Apply the registered configuration. On the client, a fetch function or default
  * provider that the app has already set on `@iconify/vue` is kept.
  */

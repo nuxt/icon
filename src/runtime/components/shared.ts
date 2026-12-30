@@ -1,7 +1,8 @@
 import { getIcon as _getIcon, addIcon as _addIcon, loadIcon as _loadIcon, addAPIProvider, _api, setCustomIconsLoader } from '@iconify/vue'
 import type { IconifyIcon } from '@iconify/types'
 import { init as initClientBundle } from '#build/nuxt-icon-client-bundle'
-import { applyIconifyConfig } from '../iconify-config'
+import { getIconData, stringToIcon } from '@iconify/utils'
+import { applyIconifyConfig, getIconifyConfig } from '../iconify-config'
 
 export { initClientBundle }
 export { useResolvedName, resolveCustomizeFn } from './name'
@@ -21,7 +22,15 @@ export async function loadIcon(name: string, timeout: number): Promise<Required<
     return _icon
 
   let timeoutWarn: ReturnType<typeof setTimeout>
-  const load = _loadIcon(name)
+  const load = (import.meta.server ? loadServerIcon(name) : _loadIcon(name))
+    .then((icon) => {
+      // Only completed loads are shared. `@iconify/vue` keeps unfinished loads in a
+      // shared pending list, and a serverless runtime that cancels an aborted request
+      // never clears that entry, so the icon stays stuck for every later request.
+      if (icon && import.meta.server)
+        _addIcon(name, icon)
+      return icon
+    })
     .catch(() => {
       console.warn(`[Icon] failed to load icon \`${name}\``)
       return null
@@ -41,4 +50,38 @@ export async function loadIcon(name: string, timeout: number): Promise<Required<
     await load
 
   return _getIcon(name)
+}
+
+/**
+ * Load one icon on the server without sharing an unfinished load between requests.
+ * The request is made per call; only a completed icon is added to Iconify's storage
+ * (and a missing icon is marked missing), so a cancelled or failed load leaves
+ * nothing behind and the next request tries again.
+ */
+async function loadServerIcon(name: string): Promise<IconifyIcon | null | undefined> {
+  const icon = stringToIcon(name, true)
+  const config = getIconifyConfig()
+  // Names with an explicit provider keep the Iconify loader.
+  if (!icon || !config || icon.provider)
+    return _loadIcon(name)
+
+  if (config.customCollections.includes(icon.prefix)) {
+    const data = await config.customIconsLoader([icon.name], icon.prefix, icon.provider)
+    return (data && getIconData(data, icon.name)) || null
+  }
+
+  for (const resource of config.resources) {
+    const response = await config.fetch(`${resource.replace(/\/+$/, '')}/${icon.prefix}.json?icons=${encodeURIComponent(icon.name)}`)
+    if (!response.ok)
+      continue
+    const data = await response.json()
+    const iconData = getIconData(data, icon.name)
+    if (iconData)
+      return iconData
+    if (Array.isArray(data?.not_found) && data.not_found.includes(icon.name)) {
+      _addIcon(name, null)
+      return null
+    }
+  }
+  return null
 }

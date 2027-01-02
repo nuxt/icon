@@ -12,9 +12,9 @@
     "nuxt": "^4.7.1"
   },
   "devDependencies": {
-    "@nuxt/test-utils": "^4.4.0",
+    "@nuxt/test-utils": "^4.5.0",
     "@vue/test-utils": "^2.6.0",
-    "playwright-core": "^1.65.1",
+    "playwright-core": "^1.66.1",
     "vitest": "^5.1.2"
   }
 }

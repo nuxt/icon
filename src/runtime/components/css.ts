@@ -51,19 +51,6 @@ export const NuxtIconCss = /* @__PURE__ */ defineComponent({
       return base
     })
 
-    function getIcon(rt: CssRuntime, name: string) {
-      if (!name)
-        return
-      const icon = rt.getIcon(name)
-      if (icon)
-        return icon
-      const payload = nuxt.payload?.data?.[name]
-      if (payload) {
-        rt.addIcon(name, payload)
-        return payload
-      }
-    }
-
     const selector = computed(() => '.' + escapeCssSelector(cssClass.value))
 
     function getCSS(rt: CssRuntime, icon: IconifyIcon, withLayer = true, iconSelector = selector.value) {
@@ -105,7 +92,7 @@ export const NuxtIconCss = /* @__PURE__ */ defineComponent({
             return
           }
           const mount = (rt: CssRuntime) => {
-            const data = getIcon(rt, name)
+            const data = name && rt.getIcon(name)
             if (data) {
               mountCSS(rt, data, name, iconSelector)
             }

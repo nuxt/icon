@@ -8,6 +8,7 @@ import { useAsyncData, useNuxtApp, defineComponent, useAppConfig, onServerPrefet
 
 export const NuxtIconSvg = /* @__PURE__ */ defineComponent({
   name: 'NuxtIconSvg',
+  inheritAttrs: false,
   props: {
     name: {
       type: String as PropType<string>,
@@ -19,7 +20,7 @@ export const NuxtIconSvg = /* @__PURE__ */ defineComponent({
       required: false,
     },
   },
-  setup(props, { slots }) {
+  setup(props, { attrs, slots }) {
     setupIconify()
     const nuxt = useNuxtApp()
     const options = useAppConfig().icon as NuxtIconRuntimeOptions
@@ -71,6 +72,7 @@ export const NuxtIconSvg = /* @__PURE__ */ defineComponent({
     return () => {
       const customize = resolveCustomizeFn(props.customize, options.customize)
       return h(Iconify, {
+        ...attrs,
         icon: name.value,
         ssr: true,
         // Iconify uses `customise`, where we expose `customize` for consistency

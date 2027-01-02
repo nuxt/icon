@@ -224,6 +224,9 @@ importers:
       std-env:
         specifier: ^4.3.0
         version: 4.3.0
+      svgo:
+        specifier: ^4.1.0
+        version: 4.1.0
       tinyglobby:
         specifier: ^0.2.17
         version: 0.2.17

@@ -1,4 +1,4 @@
-import { addIcon, getIcon as _getIcon } from '@iconify/vue'
+import { getIcon } from '@iconify/vue'
 import { computed, watch, h, defineComponent } from 'vue'
 import { getIconCSS } from '@iconify/utils/lib/css/icon'
 import type { PropType } from 'vue'
@@ -83,19 +83,6 @@ export const NuxtIconCss = /* @__PURE__ */ defineComponent({
     const options = useAppConfig().icon as NuxtIconRuntimeOptions
     const cssClass = computed(() => props.name ? options.cssSelectorPrefix + props.name : '')
 
-    function getIcon(name: string) {
-      if (!name)
-        return
-      const icon = _getIcon(name)
-      if (icon)
-        return icon
-      const payload = nuxt.payload?.data?.[name]
-      if (payload) {
-        addIcon(name, payload)
-        return payload
-      }
-    }
-
     const selector = computed(() => '.' + escapeCssSelector(cssClass.value))
 
     function getCSS(icon: IconifyIcon, withLayer = true) {
@@ -142,7 +129,7 @@ export const NuxtIconCss = /* @__PURE__ */ defineComponent({
           if (selectors.has(selector.value)) {
             return
           }
-          const data = getIcon(props.name)
+          const data = props.name && getIcon(props.name)
           if (data) {
             mountCSS(data)
           }
